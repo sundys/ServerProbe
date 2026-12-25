@@ -2,6 +2,7 @@ package com.serverprobe.manager.ssh
 
 import com.serverprobe.manager.data.db.AUTH_KEY
 import com.serverprobe.manager.data.db.AUTH_PASSWORD
+import com.serverprobe.manager.data.db.PROXY_NONE
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
@@ -143,7 +144,28 @@ object SshManager {
         val privateKey: String? = null,
         val keyPassphrase: String? = null,
         val storedFingerprint: String? = null,
+        val proxyType: Int = PROXY_NONE,
+        val proxyHost: String? = null,
+        val proxyPort: Int? = null,
+        val proxyUser: String? = null,
+        val proxyPassword: String? = null,
     )
+
+    /** 为 client 装上代理 SocketFactory；直连时不做任何事。 */
+    private fun applyProxy(client: SSHClient, params: Params) {
+        if (params.proxyType == PROXY_NONE) return
+        val proxyHost = params.proxyHost?.trim().orEmpty()
+        if (proxyHost.isEmpty()) throw SshException("未填写代理服务器地址")
+        val proxyPort = params.proxyPort ?: 0
+        if (proxyPort !in 1..65535) throw SshException("代理端口无效")
+        client.socketFactory = ProxySocketFactory(
+            proxyType = params.proxyType,
+            proxyHost = proxyHost,
+            proxyPort = proxyPort,
+            proxyUser = params.proxyUser?.trim()?.takeIf { it.isNotEmpty() },
+            proxyPassword = params.proxyPassword,
+        )
+    }
 
     fun fingerprintOf(key: PublicKey): String {
         val sum = MessageDigest.getInstance("SHA-256").digest(key.encoded)
@@ -172,6 +194,7 @@ object SshManager {
 
         try {
             try {
+                applyProxy(client, params)
                 client.connect(params.host, params.port)
                 // SSHClient.timeout 会映射到 socket SO_TIMEOUT。只在握手期间启用，
                 // 否则终端空闲一段时间后会收到 SocketTimeoutException 并断线。
@@ -250,6 +273,7 @@ object SshManager {
         })
         client.use { c ->
             try {
+                applyProxy(c, params)
                 c.connect(params.host, params.port)
                 c.timeout = 0
                 c.socket.soTimeout = 0

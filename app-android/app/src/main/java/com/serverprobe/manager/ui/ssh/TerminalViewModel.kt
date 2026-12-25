@@ -98,6 +98,11 @@ class TerminalViewModel(app: Application) : AndroidViewModel(app) {
                 privateKey = if (entity.authType == AUTH_KEY) mgr.sshRepo.privateKeyOf(entity) else null,
                 keyPassphrase = mgr.sshRepo.keyPassphraseOf(entity),
                 storedFingerprint = storedFpOverride ?: entity.hostKeyFingerprint,
+                proxyType = entity.proxyType,
+                proxyHost = entity.proxyHost,
+                proxyPort = entity.proxyPort,
+                proxyUser = entity.proxyUser,
+                proxyPassword = mgr.sshRepo.proxyPasswordOf(entity),
             )
             try {
                 // Read the dimensions after the coroutine starts.  Compose may

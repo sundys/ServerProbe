@@ -1,6 +1,6 @@
 # 更新摘要 / Changelog
 
-## 未发布
+## v1.2.2
 
 **设置新增「关于」：开源许可与第三方组件清单**
 
@@ -9,7 +9,17 @@
 - 第三方清单按许可证分组列出 103 个随 release 包实际解析到的运行时组件（AndroidX / Compose / Kotlin / OkHttp / sshj / ZXing / BouncyCastle / eddsa / slf4j 等），许可证名称可点击跳转官方全文；数据内置在 `ThirdPartyLicenses.kt`，离线可查。
 - 新增 `ThirdPartyLicensesTest`：校验清单非空、无重复坐标、分组不丢项、关键依赖齐备。
 
-> 验证：`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:assembleRelease` 通过。
+**SSH 主机支持走代理连接**
+
+- SSH 主机表单新增「代理（可选）」：直连 / HTTP(S) CONNECT / SOCKS5，可填代理地址、端口、用户名与密码（密码 Keystore 加密存储，编辑时不输入则保留原值）。
+- 连接与「测试连接」都会经代理建立 TCP 隧道；目标主机名原样交给代理解析（SOCKS5 域名类型 / HTTP CONNECT host:port），本地不做 DNS，内网或受限域名也可通过代理访问。
+- 实现：sshj 0.38 核心不带代理，改用自定义 `SocketFactory` 返回委托型 `Socket`（`SshProxy.kt`），在 `connect()` 内完成 SOCKS5（RFC 1928/1929，支持用户名密码认证）或 HTTP CONNECT（含 Basic 代理认证）握手，之后读写全部走隧道。
+- 数据库升级到 v2，新增 `Migration(1, 2)` 以 `ALTER TABLE` 补列，已有 SSH 主机数据保留（旧版本依赖的破坏性迁移不会触发）。
+- 备份导出/导入包含代理配置与代理密码。
+- 新增 `SshProxyTest`：本地假 HTTP / SOCKS5 代理验证握手与隧道收发。
+- 版本号 41/1.2.1 → 42/1.2.2。
+
+> 验证：`:app:testDebugUnitTest`（含新增 `SshProxyTest` 6 个用例）、`:app:assembleDebug`、`:app:assembleRelease` 通过。
 
 ## v1.2.1
 

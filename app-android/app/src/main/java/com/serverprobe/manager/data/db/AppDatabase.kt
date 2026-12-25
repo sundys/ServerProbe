@@ -9,6 +9,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -55,7 +57,7 @@ interface SshHostDao {
 
 @Database(
     entities = [ProbeHostEntity::class, SshHostEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -63,8 +65,20 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun sshHostDao(): SshHostDao
 
     companion object {
+        /** v1 → v2：ssh_hosts 增加代理配置列（保留已有主机数据） */
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE ssh_hosts ADD COLUMN proxyType INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE ssh_hosts ADD COLUMN proxyHost TEXT")
+                db.execSQL("ALTER TABLE ssh_hosts ADD COLUMN proxyPort INTEGER")
+                db.execSQL("ALTER TABLE ssh_hosts ADD COLUMN proxyUser TEXT")
+                db.execSQL("ALTER TABLE ssh_hosts ADD COLUMN proxyPassEnc TEXT")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "serverprobe.db")
+                .addMigrations(MIGRATION_1_2)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
     }

@@ -8,6 +8,7 @@ import com.serverprobe.manager.App
 import com.serverprobe.manager.data.crypto.KeystoreCipher
 import com.serverprobe.manager.data.db.AUTH_KEY
 import com.serverprobe.manager.data.db.AUTH_PASSWORD
+import com.serverprobe.manager.data.db.PROXY_NONE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -36,6 +37,15 @@ class SshFormViewModel(app: Application, private val editId: Long) : AndroidView
         val savedKeyInfo: String? = null,
         /** 编辑模式：是否已保存密码 */
         val hasSavedPassword: Boolean = false,
+        /** 代理：0=直连, 1=HTTP, 2=SOCKS5 */
+        val proxyType: Int = PROXY_NONE,
+        val proxyHost: String = "",
+        val proxyPort: String = "",
+        val proxyUser: String = "",
+        val proxyPass: String = "",
+        val proxyPassChanged: Boolean = false,
+        /** 编辑模式：是否已保存代理口令 */
+        val hasSavedProxyPass: Boolean = false,
     )
 
     val form = MutableStateFlow(Form())
@@ -67,6 +77,11 @@ class SshFormViewModel(app: Application, private val editId: Long) : AndroidView
                     "${com.serverprobe.manager.ssh.SshKeyLoader.detectFormat(it)} · ${it.length} 字符"
                 },
                 hasSavedPassword = !mgr.sshRepo.passwordOf(e).isNullOrEmpty(),
+                proxyType = e.proxyType,
+                proxyHost = e.proxyHost.orEmpty(),
+                proxyPort = e.proxyPort?.toString().orEmpty(),
+                proxyUser = e.proxyUser.orEmpty(),
+                hasSavedProxyPass = !mgr.sshRepo.proxyPasswordOf(e).isNullOrEmpty(),
             )
         }
     }
@@ -121,6 +136,13 @@ class SshFormViewModel(app: Application, private val editId: Long) : AndroidView
                         keyPassphrase = f.keyPassphrase.ifEmpty {
                             existing?.let { mgr.sshRepo.keyPassphraseOf(it) } ?: ""
                         }.ifEmpty { null },
+                        proxyType = f.proxyType,
+                        proxyHost = f.proxyHost.trim().takeIf { it.isNotEmpty() },
+                        proxyPort = f.proxyPort.toIntOrNull(),
+                        proxyUser = f.proxyUser.trim().takeIf { it.isNotEmpty() },
+                        proxyPassword = f.proxyPass.ifEmpty {
+                            existing?.let { mgr.sshRepo.proxyPasswordOf(it) } ?: ""
+                        }.ifEmpty { null },
                     )
                     val fp = com.serverprobe.manager.ssh.SshManager.testConnection(params)
                     "连接成功！主机密钥指纹: $fp"
@@ -137,6 +159,11 @@ class SshFormViewModel(app: Application, private val editId: Long) : AndroidView
         val f = form.value
         viewModelScope.launch {
             try {
+                if (f.proxyType != PROXY_NONE) {
+                    if (f.proxyHost.isBlank()) throw IllegalStateException("未填写代理服务器地址")
+                    val pp = f.proxyPort.toIntOrNull()
+                    if (pp == null || pp !in 1..65535) throw IllegalStateException("代理端口无效")
+                }
                 val existing = if (f.isEdit) mgr.sshRepo.byId(editId) else null
                 mgr.sshRepo.save(
                     id = if (f.isEdit) editId else null,
@@ -149,6 +176,13 @@ class SshFormViewModel(app: Application, private val editId: Long) : AndroidView
                     privateKey = if (f.privateKeyChanged || !f.isEdit) f.privateKey else null,
                     keyPassphrase = if (f.passphraseChanged || !f.isEdit) f.keyPassphrase.takeIf { it.isNotEmpty() } else null,
                     hostKeyFingerprint = existing?.hostKeyFingerprint,
+                    proxyType = f.proxyType,
+                    proxyHost = f.proxyHost,
+                    proxyPort = f.proxyPort.toIntOrNull(),
+                    proxyUser = f.proxyUser,
+                    proxyPassword = if (f.proxyPassChanged || !f.isEdit) {
+                        f.proxyPass.takeIf { it.isNotEmpty() }
+                    } else null,
                 )
                 clearDraft()
                 saved.value = true

@@ -54,6 +54,11 @@ class BackupManager(
         val privateKey: String? = null,
         val keyPassphrase: String? = null,
         val hostKeyFingerprint: String? = null,
+        val proxyType: Int = 0,
+        val proxyHost: String? = null,
+        val proxyPort: Int? = null,
+        val proxyUser: String? = null,
+        val proxyPassword: String? = null,
     )
 
     @Serializable
@@ -109,6 +114,12 @@ class BackupManager(
                 keyPassphrase = e.keyPassphraseEnc?.takeIf { p -> p.isNotEmpty() }
                     ?.let { com.serverprobe.manager.data.crypto.KeystoreCipher.decrypt(it) },
                 hostKeyFingerprint = e.hostKeyFingerprint,
+                proxyType = e.proxyType,
+                proxyHost = e.proxyHost,
+                proxyPort = e.proxyPort,
+                proxyUser = e.proxyUser,
+                proxyPassword = e.proxyPassEnc?.takeIf { p -> p.isNotEmpty() }
+                    ?.let { com.serverprobe.manager.data.crypto.KeystoreCipher.decrypt(it) },
             )
         }
         val payload = BackupPayload(
@@ -189,6 +200,12 @@ class BackupManager(
                 keyPassphraseEnc = s.keyPassphrase?.let { com.serverprobe.manager.data.crypto.KeystoreCipher.encrypt(it) }
                     ?: existing?.keyPassphraseEnc,
                 hostKeyFingerprint = s.hostKeyFingerprint ?: existing?.hostKeyFingerprint,
+                proxyType = s.proxyType,
+                proxyHost = s.proxyHost,
+                proxyPort = s.proxyPort,
+                proxyUser = s.proxyUser,
+                proxyPassEnc = s.proxyPassword?.let { com.serverprobe.manager.data.crypto.KeystoreCipher.encrypt(it) }
+                    ?: if (s.proxyType != 0) existing?.proxyPassEnc else null,
             )
             db.sshHostDao().upsert(entity)
             sshCount++

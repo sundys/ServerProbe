@@ -22,8 +22,9 @@ data class ProbeHostEntity(
 )
 
 /**
- * SSH 主机。passwordEnc/privateKeyEnc/keyPassphraseEnc 均为加密后的 Base64。
+ * SSH 主机。passwordEnc/privateKeyEnc/keyPassphraseEnc/proxyPassEnc 均为加密后的 Base64。
  * authType: 0=密码, 1=私钥
+ * proxyType: 0=直连, 1=HTTP(S) CONNECT 代理, 2=SOCKS5 代理
  */
 @Entity(tableName = "ssh_hosts")
 data class SshHostEntity(
@@ -37,8 +38,17 @@ data class SshHostEntity(
     val privateKeyEnc: String? = null,
     val keyPassphraseEnc: String? = null,
     val hostKeyFingerprint: String? = null,
+    val proxyType: Int = PROXY_NONE,
+    val proxyHost: String? = null,
+    val proxyPort: Int? = null,
+    val proxyUser: String? = null,
+    val proxyPassEnc: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
 )
 
 const val AUTH_PASSWORD = 0
 const val AUTH_KEY = 1
+
+const val PROXY_NONE = 0
+const val PROXY_HTTP = 1
+const val PROXY_SOCKS5 = 2

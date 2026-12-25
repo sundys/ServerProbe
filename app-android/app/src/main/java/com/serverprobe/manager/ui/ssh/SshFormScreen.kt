@@ -44,6 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.serverprobe.manager.data.db.AUTH_KEY
 import com.serverprobe.manager.data.db.AUTH_PASSWORD
+import com.serverprobe.manager.data.db.PROXY_HTTP
+import com.serverprobe.manager.data.db.PROXY_NONE
+import com.serverprobe.manager.data.db.PROXY_SOCKS5
 import com.serverprobe.manager.ssh.SshKeyLoader
 import com.serverprobe.manager.ui.components.PickerFailureDialog
 import com.serverprobe.manager.ui.components.rememberKeyFilePickerLauncher
@@ -207,6 +210,76 @@ fun SshFormScreen(
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            Text("代理（可选）", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = form.proxyType == PROXY_NONE,
+                    onClick = { vm.update { f -> f.copy(proxyType = PROXY_NONE) } },
+                    label = { Text("直连") },
+                )
+                FilterChip(
+                    selected = form.proxyType == PROXY_HTTP,
+                    onClick = {
+                        vm.update { f -> f.copy(proxyType = PROXY_HTTP, proxyPort = f.proxyPort.ifBlank { "8080" }) }
+                    },
+                    label = { Text("HTTP") },
+                )
+                FilterChip(
+                    selected = form.proxyType == PROXY_SOCKS5,
+                    onClick = {
+                        vm.update { f -> f.copy(proxyType = PROXY_SOCKS5, proxyPort = f.proxyPort.ifBlank { "1080" }) }
+                    },
+                    label = { Text("SOCKS5") },
+                )
+            }
+            if (form.proxyType != PROXY_NONE) {
+                OutlinedTextField(
+                    value = form.proxyHost,
+                    onValueChange = { v -> vm.update { f -> f.copy(proxyHost = v) } },
+                    label = { Text("代理服务器地址") },
+                    placeholder = { Text("例如 192.168.1.2 或 proxy.example.com") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = form.proxyPort,
+                    onValueChange = { v -> vm.update { f -> f.copy(proxyPort = v.filter { it.isDigit() }.take(5)) } },
+                    label = { Text(if (form.proxyType == PROXY_SOCKS5) "代理端口 (默认 1080)" else "代理端口 (默认 8080)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = form.proxyUser,
+                    onValueChange = { v -> vm.update { f -> f.copy(proxyUser = v) } },
+                    label = { Text("代理用户名（可选）") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = form.proxyPass,
+                    onValueChange = { v -> vm.update { f -> f.copy(proxyPass = v, proxyPassChanged = true) } },
+                    label = {
+                        Text(
+                            when {
+                                form.isEdit && form.hasSavedProxyPass && !form.proxyPassChanged -> "代理密码（已保存 ✓，未输入则保留）"
+                                form.isEdit && !form.proxyPassChanged -> "代理密码（可选，未输入则保留原值）"
+                                else -> "代理密码（可选）"
+                            },
+                        )
+                    },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "连接与测试均经该代理建立隧道，目标主机名由代理解析",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
